@@ -12,8 +12,9 @@ $user_id = $_SESSION['user_id'];
 $full_name = $_SESSION['full_name'];
 $role = $_SESSION['role'];
 $message = '';
+$message_type = 'success';
 
-// Handle New Appointment Booking
+// Handle New Appointment Booking with Double-Booking Prevention
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['book_appointment'])) {
     $service = trim($_POST['service_name']);
     $date = $_POST['appointment_date'];
@@ -22,12 +23,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['book_appointment'])) 
 
     if (empty($service) || empty($date) || empty($time)) {
         $message = "Please fill in the service, date, and time.";
+        $message_type = 'error';
     } else {
-        $stmt = $pdo->prepare("INSERT INTO appointments (user_id, service_name, appointment_date, appointment_time, notes) VALUES (?, ?, ?, ?, ?)");
-        if ($stmt->execute([$user_id, $service, $date, $time, $notes])) {
-            $message = "Appointment booked successfully!";
+        $checkStmt = $pdo->prepare("
+            SELECT COUNT(*) FROM appointments 
+            WHERE service_name = ? 
+              AND appointment_date = ? 
+              AND appointment_time = ? 
+              AND status != 'Cancelled'
+        ");
+        $checkStmt->execute([$service, $date, $time]);
+        $conflictCount = $checkStmt->fetchColumn();
+
+        if ($conflictCount > 0) {
+            $message = "Sorry, $service is already booked on $date at " . substr($time, 0, 5) . ". Please choose another time.";
+            $message_type = 'error';
         } else {
-            $message = "Could not book appointment. Try again.";
+            $stmt = $pdo->prepare("INSERT INTO appointments (user_id, service_name, appointment_date, appointment_time, notes) VALUES (?, ?, ?, ?, ?)");
+            if ($stmt->execute([$user_id, $service, $date, $time, $notes])) {
+                $message = "Appointment booked successfully!";
+                $message_type = 'success';
+            } else {
+                $message = "Could not book appointment. Try again.";
+                $message_type = 'error';
+            }
         }
     }
 }
@@ -92,7 +111,8 @@ $appointments = $stmt->fetchAll(PDO::FETCH_ASSOC);
         .Confirmed { background: #dbeafe; color: #1d4ed8; }
         .Completed { background: #dcfce7; color: #15803d; }
         .Cancelled { background: #fee2e2; color: #b91c1c; }
-        .alert { background: #dcfce7; color: #15803d; padding: 10px; border-radius: 6px; margin-bottom: 16px; }
+        .alert-success { background: #dcfce7; color: #15803d; padding: 12px; border-radius: 6px; margin-bottom: 16px; font-weight: 500; }
+        .alert-error { background: #fee2e2; color: #b91c1c; padding: 12px; border-radius: 6px; margin-bottom: 16px; font-weight: 500; }
         .action-link { font-size: 13px; margin-right: 8px; text-decoration: none; font-weight: bold; }
     </style>
 </head>
@@ -105,10 +125,11 @@ $appointments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 <div class="container">
     <?php if ($message): ?>
-        <div class="alert"><?= htmlspecialchars($message) ?></div>
+        <div class="<?= $message_type === 'error' ? 'alert-error' : 'alert-success' ?>">
+            <?= htmlspecialchars($message) ?>
+        </div>
     <?php endif; ?>
 
-    <!-- Book Appointment Form -->
     <div class="card">
         <h3>Book a New Appointment</h3>
         <form method="POST">
@@ -139,7 +160,6 @@ $appointments = $stmt->fetchAll(PDO::FETCH_ASSOC);
         </form>
     </div>
 
-    <!-- Appointments Table -->
     <div class="card">
         <h3><?= $role === 'admin' ? 'All Patient Appointments' : 'My Appointments' ?></h3>
         <?php if (empty($appointments)): ?>
