@@ -7,7 +7,9 @@ A full-stack web application for booking and managing clinic appointments with r
 - **Database Integration:** Built with MySQL and PHP Data Objects (PDO) using prepared statements to prevent SQL injection.
 - **Role-Based Dashboards:**
   - **Clients:** Book appointments, view status badges (`Pending`, `Confirmed`, `Completed`, `Cancelled`), and cancel upcoming visits.
-  - **Admins:** View all patient bookings via SQL `JOIN` and confirm, complete, or cancel appointments.
+  **Admins:** View all patient bookings via SQL `JOIN` and confirm, complete, or cancel appointments.
+- **Double-Booking Prevention:** Automatically blocks conflicting bookings for the same service, date, and time.
+
 
 ## How to Run Locally
 1. Copy the `booking-system` folder into `C:\xampp\htdocs\`.
